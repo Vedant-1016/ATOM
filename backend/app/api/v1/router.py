@@ -1,0 +1,14 @@
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api.v1 import activity, auth, career_tracks, health, profile, resumes, settings
+
+api_router = APIRouter(prefix="/api/v1")
+api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(profile.router)
+api_router.include_router(career_tracks.router)
+api_router.include_router(resumes.router)
+api_router.include_router(activity.router)
+api_router.include_router(settings.router)
