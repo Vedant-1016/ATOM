@@ -7,7 +7,9 @@ from app.api.v1 import (
     auth,
     career_tracks,
     companies,
+    contacts,
     discovery,
+    emails,
     health,
     jobs,
     matching,
@@ -23,8 +25,10 @@ api_router.include_router(profile.router)
 api_router.include_router(career_tracks.router)
 api_router.include_router(resumes.router)
 api_router.include_router(companies.router)
+api_router.include_router(contacts.router)
 api_router.include_router(discovery.router)
 api_router.include_router(jobs.router)
 api_router.include_router(matching.router)
+api_router.include_router(emails.router)
 api_router.include_router(activity.router)
 api_router.include_router(settings.router)

@@ -207,3 +207,46 @@ export interface JobMatch {
   uncertainty_notes?: string | null;
   user_override_status?: string | null;
 }
+
+export interface Company {
+  id: string;
+  name: string;
+  canonical_domain?: string | null;
+  careers_url?: string | null;
+  last_researched_at?: string | null;
+}
+
+export interface RecruiterContact {
+  id: string;
+  company_id: string;
+  full_name?: string | null;
+  title?: string | null;
+  email?: string | null;
+  verification_status: string;
+  source_url: string;
+  source_evidence: string;
+  domain_matches_company: boolean;
+  confidence: number;
+  do_not_contact: boolean;
+}
+
+export interface EmailDraft {
+  id: string;
+  company_id: string;
+  recipient_contact_id?: string | null;
+  email_type: string;
+  to_email: string;
+  subject: string;
+  body_text: string;
+  supporting_links: string[];
+  source_evidence: {
+    contact_verification_status?: string;
+    cited_projects?: string[];
+    contact_source_url?: string;
+  };
+  confidence: number;
+  uncertainty_notes?: string | null;
+  status: string;
+  version: number;
+  updated_at: string;
+}

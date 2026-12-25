@@ -22,7 +22,7 @@ const NAV_ITEMS = [
   { href: "/opportunities", label: "Opportunities", icon: Briefcase, live: true },
   { href: "/watchlist", label: "Company Watchlist", icon: Building2, live: true },
   { href: "/resumes", label: "Resume Library", icon: FileText, live: true },
-  { href: "/emails", label: "Cold Emails", icon: Mail, phase: 4 },
+  { href: "/emails", label: "Cold Emails", icon: Mail, live: true },
   { href: "/applications", label: "Applications", icon: Send, phase: 7 },
   { href: "/approvals", label: "Approval Center", icon: ShieldCheck, phase: 6 },
   { href: "/activity", label: "Activity Log", icon: Activity, live: true },
