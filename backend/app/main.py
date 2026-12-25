@@ -34,8 +34,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         description=(
-            "Your Personal Autonomous Intelligence — "
-            "Human-in-the-loop career automation backend."
+            "Your Personal Autonomous Intelligence — Human-in-the-loop career automation backend."
         ),
         version="0.1.0",
         lifespan=lifespan,

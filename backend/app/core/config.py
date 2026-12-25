@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     browser_submit_mode: Literal["dry_run", "live"] = "dry_run"
     approval_ttl_email_hours: int = 24
     approval_ttl_app_hours: int = 12
+    user_agent: str = "ATOM-PersonalCareerAssistant/0.1 (respectful-crawler)"
 
     @field_validator("database_url")
     @classmethod

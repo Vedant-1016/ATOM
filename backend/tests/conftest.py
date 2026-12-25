@@ -65,10 +65,7 @@ def make_minimal_pdf(text: str) -> bytes:
     out.extend(b"0000000000 65535 f \n")
     for offset in offsets[1:]:
         out.extend(f"{offset:010d} 00000 n \n".encode("ascii"))
-    trailer = (
-        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
-        f"startxref\n{xref_pos}\n%%EOF\n"
-    )
+    trailer = f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n"
     out.extend(trailer.encode("ascii"))
     return bytes(out)
 

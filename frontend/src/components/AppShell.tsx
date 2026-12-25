@@ -19,8 +19,8 @@ import {
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: LayoutDashboard, live: true },
-  { href: "/opportunities", label: "Opportunities", icon: Briefcase, phase: 2 },
-  { href: "/watchlist", label: "Company Watchlist", icon: Building2, phase: 2 },
+  { href: "/opportunities", label: "Opportunities", icon: Briefcase, live: true },
+  { href: "/watchlist", label: "Company Watchlist", icon: Building2, live: true },
   { href: "/resumes", label: "Resume Library", icon: FileText, live: true },
   { href: "/emails", label: "Cold Emails", icon: Mail, phase: 4 },
   { href: "/applications", label: "Applications", icon: Send, phase: 7 },
@@ -91,8 +91,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="font-semibold text-white">ATOM</span>
           </div>
           <div className="hidden text-xs text-slate-400 lg:block">
-            <span className="text-slate-200 font-medium">Phase 1 Foundation</span>{" "}
-            <span className="text-slate-600">•</span> Safe Mock-First Dev Mode{" "}
+            <span className="text-slate-200 font-medium">Phase 2 Active</span>{" "}
+            <span className="text-slate-600">•</span> Discovery &amp; Watchlist{" "}
             <span className="text-slate-600">•</span> Open-Source Stack
           </div>
           <div className="flex items-center gap-2">

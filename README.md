@@ -52,7 +52,7 @@ uv run pytest -v
 ## Development Phases
 
 - [x] Phase 1: Architecture, DB schema, auth, onboarding, editable profile, resume library, Agent A
-- [ ] Phase 2: Job discovery & company monitoring
+- [x] Phase 2: Job discovery & company monitoring (Agent B, ATS APIs, SSRF guard, dedup, liveness, Celery Beat)
 - [ ] Phase 3: Semantic matching & job intelligence
 - [ ] Phase 4: Company research, contact verification & cold email generation
 - [ ] Phase 5: Gmail OAuth & draft creation

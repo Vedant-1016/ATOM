@@ -129,3 +129,61 @@ export interface SystemSettings {
   automation_paused: boolean;
   automation_paused_reason?: string | null;
 }
+
+export interface WatchlistEntry {
+  id: string;
+  company_id: string;
+  company_name: string;
+  ats_provider: string;
+  ats_board_token?: string | null;
+  careers_url?: string | null;
+  priority: string;
+  is_active: boolean;
+  check_interval_minutes: number;
+  last_checked_at?: string | null;
+  last_status?: string | null;
+}
+
+export interface JobPreference {
+  id: string;
+  name: string;
+  desired_roles: string[];
+  required_keywords: string[];
+  excluded_keywords: string[];
+  locations: string[];
+  work_modes: string[];
+  is_active: boolean;
+}
+
+export interface JobOpening {
+  id: string;
+  company_id: string;
+  company_name: string;
+  title: string;
+  description_clean?: string | null;
+  required_skills: string[];
+  location_raw?: string | null;
+  work_mode?: string | null;
+  job_type?: string | null;
+  compensation_raw?: string | null;
+  apply_url: string;
+  source_url: string;
+  source_type: string;
+  discovery_mode: string;
+  status: string;
+  raw_injection_flag: boolean;
+  last_verified_at?: string | null;
+  created_at: string;
+}
+
+export interface DiscoveryRunSummary {
+  mode: string;
+  discovery_source_mode: string;
+  fetched_count: number;
+  created_count: number;
+  updated_count: number;
+  duplicate_skipped_count: number;
+  expired_count: number;
+  injection_flagged_count: number;
+  errors: string[];
+}
