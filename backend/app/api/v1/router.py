@@ -10,6 +10,7 @@ from app.api.v1 import (
     discovery,
     health,
     jobs,
+    matching,
     profile,
     resumes,
     settings,
@@ -24,5 +25,6 @@ api_router.include_router(resumes.router)
 api_router.include_router(companies.router)
 api_router.include_router(discovery.router)
 api_router.include_router(jobs.router)
+api_router.include_router(matching.router)
 api_router.include_router(activity.router)
 api_router.include_router(settings.router)

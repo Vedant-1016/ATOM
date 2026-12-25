@@ -187,3 +187,23 @@ export interface DiscoveryRunSummary {
   injection_flagged_count: number;
   errors: string[];
 }
+
+export interface JobMatch {
+  id: string;
+  job_opening_id: string;
+  job_title: string;
+  company_name: string;
+  job_status: string;
+  recommended_resume_label?: string | null;
+  overall_score: number;
+  score_breakdown: Record<string, number>;
+  semantic_similarity?: number | null;
+  eligibility_passed: boolean;
+  eligibility_concerns: string[];
+  match_reasons: string[];
+  missing_skills: string[];
+  recommended_action: string;
+  confidence: number;
+  uncertainty_notes?: string | null;
+  user_override_status?: string | null;
+}
