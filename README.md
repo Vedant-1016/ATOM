@@ -55,7 +55,7 @@ uv run pytest -v
 - [x] Phase 2: Job discovery & company monitoring (Agent B, ATS APIs, SSRF guard, dedup, liveness, Celery Beat)
 - [x] Phase 3: Semantic matching & job intelligence (Agent C, 30/25/15/15/10/5 configurable scoring, eligibility gates)
 - [x] Phase 4: Company research, contact verification & cold email generation (Agents D & E, draft-only)
-- [ ] Phase 5: Gmail OAuth & draft creation
+- [x] Phase 5: Gmail OAuth 2.0 PKCE & draft creation (encrypted vault, mock-first adapter)
 - [ ] Phase 6: Human approval firewall & authorized email sending
 - [ ] Phase 7: Browser-based application preparation & authorized submission
 - [ ] Phase 8: Tracking, feedback, notifications & analytics

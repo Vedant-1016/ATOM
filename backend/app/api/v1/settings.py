@@ -1,18 +1,31 @@
 from __future__ import annotations
 
+import secrets
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import get_settings
+from app.core.exceptions import ValidationError
 from app.db.session import get_db
-from app.models.user import User
+from app.integrations.gmail.oauth import (
+    PHASE5_GMAIL_SCOPES,
+    build_authorization_url,
+    exchange_auth_code,
+    generate_pkce_pair,
+    store_oauth_tokens,
+)
+from app.models.user import OAuthCredential, User
 from app.schemas.career import PauseRequest, SystemSettingsOut
 from app.services.audit_service import log_activity
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+
+# Short-lived PKCE state store (swap to Redis in multi-replica prod).
+_PENDING_PKCE: dict[str, tuple[str, str]] = {}
 
 
 @router.get("", response_model=SystemSettingsOut)
@@ -84,3 +97,110 @@ def resume_automation(
     )
     db.commit()
     return {"automation_paused": False}
+
+
+@router.get("/gmail/status")
+def gmail_status(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, object]:
+    settings = get_settings()
+    cred = db.scalar(
+        select(OAuthCredential).where(
+            OAuthCredential.user_id == user.id,
+            OAuthCredential.provider == "gmail",
+            OAuthCredential.revoked_at.is_(None),
+        )
+    )
+    return {
+        "gmail_mode": settings.gmail_mode,
+        "connected": cred is not None,
+        "account_email": cred.account_email if cred else None,
+        "scopes": cred.scopes if cred else [],
+        "expires_at": cred.expires_at.isoformat() if cred and cred.expires_at else None,
+        "send_enabled": False,  # Locked until Phase 6 Approval Firewall
+    }
+
+
+@router.post("/gmail/connect")
+def gmail_connect(user: User = Depends(get_current_user)) -> dict[str, object]:
+    state = secrets.token_urlsafe(24)
+    verifier, challenge = generate_pkce_pair()
+    _PENDING_PKCE[state] = (user.id, verifier)
+    auth_url = build_authorization_url(
+        state=state, code_challenge=challenge, scopes=PHASE5_GMAIL_SCOPES
+    )
+    return {
+        "authorization_url": auth_url,
+        "state": state,
+        "scopes": PHASE5_GMAIL_SCOPES,
+    }
+
+
+@router.get("/gmail/callback")
+def gmail_callback(
+    code: str = Query(...),
+    state: str = Query(...),
+    account_email: str | None = Query(default=None),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    pending = _PENDING_PKCE.pop(state, None)
+    if not pending:
+        raise ValidationError("Invalid or expired OAuth state parameter.")
+    user_id, verifier = pending
+    tokens = exchange_auth_code(code=code, code_verifier=verifier)
+    settings = get_settings()
+    resolved_email = account_email or settings.gmail_test_account or "mock-sandbox@example.com"
+    scopes_raw = str(tokens.get("scope", "")).split() or list(PHASE5_GMAIL_SCOPES)
+    cred = store_oauth_tokens(
+        db,
+        user_id=user_id,
+        account_email=resolved_email,
+        access_token=str(tokens["access_token"]),
+        refresh_token=str(tokens["refresh_token"]) if tokens.get("refresh_token") else None,
+        scopes=scopes_raw,
+        expires_in_seconds=int(tokens.get("expires_in", 3600)),
+    )
+    log_activity(
+        db,
+        user_id=user_id,
+        actor_type="user",
+        actor_name=resolved_email,
+        event_type="gmail_oauth_connected",
+        entity_type="oauth_credential",
+        entity_id=cred.id,
+        summary=f"Connected Gmail OAuth ({settings.gmail_mode} mode) with least-privilege scopes.",
+        details={"scopes": scopes_raw},
+    )
+    db.commit()
+    return {
+        "connected": True,
+        "account_email": cred.account_email,
+        "scopes": cred.scopes,
+        "gmail_mode": settings.gmail_mode,
+    }
+
+
+@router.post("/gmail/disconnect")
+def gmail_disconnect(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, bool]:
+    creds = db.scalars(
+        select(OAuthCredential).where(
+            OAuthCredential.user_id == user.id,
+            OAuthCredential.provider == "gmail",
+            OAuthCredential.revoked_at.is_(None),
+        )
+    ).all()
+    now = datetime.now(UTC)
+    for cred in creds:
+        cred.revoked_at = now
+    log_activity(
+        db,
+        user_id=user.id,
+        actor_type="user",
+        actor_name=user.email,
+        event_type="gmail_oauth_disconnected",
+        summary="Revoked stored Gmail OAuth credentials.",
+    )
+    db.commit()
+    return {"connected": False}

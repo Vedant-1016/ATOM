@@ -8,11 +8,15 @@ from app.agents.email_agent import ColdEmailAgent
 from app.api.deps import get_current_user
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.db.session import get_db
+from app.integrations.gmail.factory import get_gmail_draft_client
 from app.models.approval import Approval
-from app.models.email import EmailDraft
+from app.models.contact import RecruiterContact
+from app.models.email import EmailDraft, EmailThread
+from app.models.resume import Resume
 from app.models.user import User
 from app.schemas.outreach import EmailDraftGenerateRequest, EmailDraftOut, EmailDraftUpdate
 from app.services.audit_service import log_activity
+from app.services.storage import get_storage_backend
 
 router = APIRouter(prefix="/emails", tags=["emails"])
 
@@ -148,3 +152,89 @@ def delete_draft(
     db.delete(draft)
     db.commit()
     return Response(status_code=204)
+
+
+@router.post("/drafts/{draft_id}/save-to-gmail", response_model=EmailDraftOut)
+def save_draft_to_gmail(
+    draft_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    draft = db.scalar(
+        select(EmailDraft).where(EmailDraft.id == draft_id, EmailDraft.user_id == user.id)
+    )
+    if not draft:
+        raise NotFoundError("Email draft not found.")
+    if draft.status == "sent":
+        raise ForbiddenError("Cannot re-draft an already sent email.")
+
+    # Double-check recipient verification before pushing to Gmail Drafts.
+    if draft.recipient_contact_id:
+        contact = db.get(RecruiterContact, draft.recipient_contact_id)
+        if contact and (contact.do_not_contact or contact.verification_status == "unverified"):
+            raise ForbiddenError("Cannot create Gmail draft for unverified/blocked recipient.")
+
+    attachment_name: str | None = None
+    attachment_bytes: bytes | None = None
+    if draft.resume_id:
+        resume = db.get(Resume, draft.resume_id)
+        if resume:
+            try:
+                attachment_bytes = get_storage_backend().get_bytes(resume.storage_key)
+                attachment_name = resume.original_filename
+            except Exception:
+                # Proceed without crashing if dev storage file was moved; log warning.
+                attachment_bytes = None
+                attachment_name = None
+
+    client = get_gmail_draft_client(db, user_id=user.id)
+    result = client.create_draft(
+        to_email=draft.to_email,
+        subject=draft.subject,
+        body_text=draft.body_text,
+        cc_emails=draft.cc_emails,
+        bcc_emails=draft.bcc_emails,
+        attachment_filename=attachment_name,
+        attachment_bytes=attachment_bytes,
+    )
+    draft.gmail_draft_id = result.draft_id
+    draft.gmail_thread_id = result.thread_id
+    draft.gmail_message_id = result.message_id
+    draft.status = "draft_gmail"
+
+    log_activity(
+        db,
+        user_id=user.id,
+        actor_type="system",
+        actor_name="GmailDrafts",
+        event_type="gmail_draft_created",
+        entity_type="email_draft",
+        entity_id=draft.id,
+        summary=f"Saved draft '{draft.subject}' to Gmail Drafts (NOT sent).",
+        details={"gmail_draft_id": result.draft_id, "attachment": attachment_name},
+    )
+    db.commit()
+    db.refresh(draft)
+    return EmailDraftOut.model_validate(draft)
+
+
+@router.get("/threads")
+def list_email_threads(
+    user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> list[dict[str, object]]:
+    rows = db.scalars(
+        select(EmailThread)
+        .where(EmailThread.user_id == user.id)
+        .order_by(EmailThread.last_message_at.desc())
+    ).all()
+    return [
+        {
+            "id": r.id,
+            "gmail_thread_id": r.gmail_thread_id,
+            "subject": r.subject,
+            "classification": r.classification,
+            "summary": r.summary,
+            "needs_follow_up": r.needs_follow_up,
+        }
+        for r in rows
+    ]

@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # Safety & Mock-First Modes
     discovery_mode: Literal["fixtures", "live"] = "fixtures"
     gmail_mode: Literal["mock", "sandbox", "live"] = "mock"
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/api/v1/settings/gmail/callback"
+    gmail_test_account: str = ""
     browser_submit_mode: Literal["dry_run", "live"] = "dry_run"
     approval_ttl_email_hours: int = 24
     approval_ttl_app_hours: int = 12
