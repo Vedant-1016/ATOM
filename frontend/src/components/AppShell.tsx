@@ -24,7 +24,7 @@ const NAV_ITEMS = [
   { href: "/resumes", label: "Resume Library", icon: FileText, live: true },
   { href: "/emails", label: "Cold Emails", icon: Mail, live: true },
   { href: "/applications", label: "Applications", icon: Send, phase: 7 },
-  { href: "/approvals", label: "Approval Center", icon: ShieldCheck, phase: 6 },
+  { href: "/approvals", label: "Approval Center", icon: ShieldCheck, live: true },
   { href: "/activity", label: "Activity Log", icon: Activity, live: true },
   { href: "/analytics", label: "Analytics", icon: BarChart3, phase: 8 },
   { href: "/onboarding", label: "Career Profile", icon: UserCheck, live: true },

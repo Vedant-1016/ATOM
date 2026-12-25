@@ -90,10 +90,21 @@ export default function EmailsPage() {
       const updated = await apiFetch<EmailDraft>(`/emails/drafts/${d.id}/save-to-gmail`, {
         method: "POST",
       });
-      setNotice(`Saved to Gmail Drafts (${updated.status}). NOT sent — Phase 6 Approval Center controls sending.`);
+      setNotice(`Saved to Gmail Drafts (${updated.status}).`);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gmail draft creation failed.");
+    }
+  }
+
+  async function requestApproval(d: EmailDraft) {
+    setError(null);
+    try {
+      await apiFetch(`/emails/drafts/${d.id}/request-approval`, { method: "POST" });
+      setNotice("Sent to Approval Center with locked SHA-256 snapshot hash. Review & approve there.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to request approval.");
     }
   }
 
@@ -181,8 +192,13 @@ export default function EmailsPage() {
                 <span>To: <strong className="text-slate-100">{d.to_email}</strong></span>
                 <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] uppercase">{d.status} • v{d.version}</span>
               </div>
-              <div className="flex gap-2">
-                <button onClick={() => saveToGmail(d)} className="btn-primary text-xs">
+              <div className="flex flex-wrap gap-2">
+                {d.status !== "sent" && (
+                  <button onClick={() => requestApproval(d)} className="btn-primary text-xs">
+                    <ShieldCheck className="h-3.5 w-3.5" /> Request Send Approval
+                  </button>
+                )}
+                <button onClick={() => saveToGmail(d)} className="btn-secondary text-xs">
                   Save to Gmail Drafts
                 </button>
                 <button onClick={() => saveDraftEdit(d)} className="btn-secondary text-xs">

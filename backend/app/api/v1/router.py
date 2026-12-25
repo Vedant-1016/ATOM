@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     activity,
+    approvals,
     auth,
     career_tracks,
     companies,
@@ -30,5 +31,6 @@ api_router.include_router(discovery.router)
 api_router.include_router(jobs.router)
 api_router.include_router(matching.router)
 api_router.include_router(emails.router)
+api_router.include_router(approvals.router)
 api_router.include_router(activity.router)
 api_router.include_router(settings.router)

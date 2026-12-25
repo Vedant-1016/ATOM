@@ -250,3 +250,26 @@ export interface EmailDraft {
   version: number;
   updated_at: string;
 }
+
+export interface ApprovalRecord {
+  id: string;
+  action_type: string;
+  permission_scope: string;
+  entity_type: string;
+  entity_id: string;
+  title: string;
+  rationale: string;
+  uncertainty_summary: {
+    confidence?: number;
+    uncertainty_notes?: string | null;
+    contact_verification?: string;
+  };
+  expected_outcome: string;
+  action_snapshot: Record<string, unknown>;
+  snapshot_hash: string;
+  status: string;
+  expires_at: string;
+  decision_note?: string | null;
+  execution_result?: Record<string, unknown>;
+  created_at: string;
+}
