@@ -1,0 +1,63 @@
+# Production overrides adding Celery worker queues & Beat scheduler.
+# Launch: docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+services:
+  api:
+    environment:
+      APP_ENV: production
+      DEBUG: "false"
+      COOKIE_SECURE: "true"
+      AUTO_CREATE_TABLES: "false"
+
+  worker-discovery:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: celery -A app.workers.celery_app:celery_app worker -Q discovery,default -l info --concurrency=2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-llm:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: celery -A app.workers.celery_app:celery_app worker -Q llm -l info --concurrency=2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-email:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: celery -A app.workers.celery_app:celery_app worker -Q email -l info --concurrency=1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: celery -A app.workers.celery_app:celery_app beat -l info
+    depends_on:
+      redis:
+        condition: service_healthy

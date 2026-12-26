@@ -59,4 +59,4 @@ uv run pytest -v
 - [x] Phase 6: Human approval firewall & authorized email sending (ApprovalGuard, SHA-256 snapshots, Approval Center)
 - [x] Phase 7: Browser-based application preparation & authorized submission (Agent F, dry-run, batch approval)
 - [x] Phase 8: Tracking, feedback, notifications & analytics (Agents G & H, live funnel & digests)
-- [ ] Phase 9: Comprehensive testing, security audit & deployment
+- [x] Phase 9: Comprehensive testing, security audit & deployment (E2E A→H, threat model, backup/restore, prod compose)
