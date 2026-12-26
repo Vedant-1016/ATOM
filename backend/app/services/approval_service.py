@@ -7,14 +7,19 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
-from app.models.approval import Approval
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
+from app.models.application import Application, ApplicationAnswer
+from app.models.approval import Approval, ApprovalBatch
 from app.models.contact import RecruiterContact
 from app.models.email import EmailDraft
 from app.models.intelligence import Feedback
 from app.models.resume import Resume
 from app.models.user import User
-from app.security.snapshots import build_email_snapshot, compute_snapshot_hash
+from app.security.snapshots import (
+    build_application_snapshot,
+    build_email_snapshot,
+    compute_snapshot_hash,
+)
 from app.services.audit_service import log_activity
 
 
@@ -121,6 +126,11 @@ def reject_approval(
         if draft and draft.status == "awaiting_approval":
             draft.status = "draft_local"
             draft.approval_id = None
+    elif approval.entity_type == "application":
+        app_row = db.get(Application, approval.entity_id)
+        if app_row and app_row.orchestration_state == "AWAITING_APPROVAL":
+            app_row.orchestration_state = "PREPARED"
+            app_row.lifecycle_status = "application_prepared"
 
     db.add(
         Feedback(
@@ -147,3 +157,121 @@ def reject_approval(
     db.commit()
     db.refresh(approval)
     return approval
+
+
+def create_application_submit_approval(
+    db: Session,
+    user: User,
+    application_id: str,
+    *,
+    batch_id: str | None = None,
+) -> Approval:
+    app_row = db.scalar(
+        select(Application).where(Application.id == application_id, Application.user_id == user.id)
+    )
+    if not app_row:
+        raise NotFoundError("Application not found.")
+    if app_row.lifecycle_status == "application_submitted":
+        raise ConflictError("Application has already been submitted.")
+    if app_row.handoff_required:
+        raise ForbiddenError(
+            "Cannot request submission approval while OTP/CAPTCHA/login handoff is required.",
+            details={"reason": app_row.handoff_reason},
+        )
+
+    answers = db.scalars(
+        select(ApplicationAnswer).where(ApplicationAnswer.application_id == app_row.id)
+    ).all()
+    unresolved = [
+        a.field_label
+        for a in answers
+        if a.is_required and a.needs_user_input and not (a.user_confirmed_value or "").strip()
+    ]
+    if unresolved:
+        raise ValidationError(
+            "Resolve all flagged required questions before requesting approval.",
+            details={"unresolved_fields": unresolved},
+        )
+
+    for old in db.scalars(
+        select(Approval).where(
+            Approval.entity_type == "application",
+            Approval.entity_id == app_row.id,
+            Approval.status == "pending",
+        )
+    ).all():
+        old.status = "invalidated"
+
+    resume = db.get(Resume, app_row.resume_id) if app_row.resume_id else None
+    snapshot = build_application_snapshot(app_row, list(answers), resume)
+    snap_hash = compute_snapshot_hash(snapshot)
+    settings = get_settings()
+    expires_at = datetime.now(UTC) + timedelta(hours=settings.approval_ttl_app_hours)
+
+    approval = Approval(
+        user_id=user.id,
+        batch_id=batch_id,
+        action_type="application_submit",
+        permission_scope="application_submit",
+        entity_type="application",
+        entity_id=app_row.id,
+        title=f"Submit {app_row.portal_type} application ({app_row.application_url[:60]})",
+        rationale="All required application fields are verified and no CAPTCHA/OTP gate is active.",
+        uncertainty_summary={"unresolved_required": 0, "handoff_required": False},
+        expected_outcome=(
+            f"Submits this exact snapshot once via {settings.browser_submit_mode} runner "
+            "and captures confirmation ID."
+        ),
+        action_snapshot=snapshot,
+        snapshot_hash=snap_hash,
+        status="pending",
+        idempotency_key=f"application_submit:{app_row.id}:{secrets.token_hex(8)}",
+        expires_at=expires_at,
+    )
+    db.add(approval)
+    db.flush()
+    app_row.orchestration_state = "AWAITING_APPROVAL"
+    app_row.lifecycle_status = "awaiting_approval"
+
+    log_activity(
+        db,
+        user_id=user.id,
+        actor_type="agent",
+        actor_name="ApprovalService",
+        event_type="application_approval_requested",
+        entity_type="approval",
+        entity_id=approval.id,
+        approval_id=approval.id,
+        summary=f"Requested submission approval for application {app_row.id}.",
+        details={"batch_id": batch_id, "snapshot_hash": snap_hash},
+    )
+    db.commit()
+    db.refresh(approval)
+    return approval
+
+
+def create_application_batch(
+    db: Session,
+    user: User,
+    *,
+    title: str,
+    application_ids: list[str],
+) -> tuple[ApprovalBatch, list[Approval]]:
+    unique_ids = list(dict.fromkeys(application_ids))
+    settings = get_settings()
+    batch = ApprovalBatch(
+        user_id=user.id,
+        batch_type="application_submit",
+        title=title,
+        item_count=len(unique_ids),
+        status="pending",
+        expires_at=datetime.now(UTC) + timedelta(hours=settings.approval_ttl_app_hours),
+    )
+    db.add(batch)
+    db.flush()
+
+    created: list[Approval] = []
+    for app_id in unique_ids:
+        created.append(create_application_submit_approval(db, user, app_id, batch_id=batch.id))
+    db.refresh(batch)
+    return batch, created

@@ -273,3 +273,34 @@ export interface ApprovalRecord {
   execution_result?: Record<string, unknown>;
   created_at: string;
 }
+
+export interface ApplicationAnswer {
+  id: string;
+  field_key: string;
+  field_label: string;
+  field_type: string;
+  is_required: boolean;
+  proposed_value?: string | null;
+  value_source: string;
+  needs_user_input: boolean;
+  uncertainty_note?: string | null;
+  user_confirmed_value?: string | null;
+}
+
+export interface ApplicationRecord {
+  id: string;
+  job_opening_id: string;
+  job_title: string;
+  company_name: string;
+  resume_label?: string | null;
+  portal_type: string;
+  application_url: string;
+  lifecycle_status: string;
+  orchestration_state: string;
+  external_application_id?: string | null;
+  handoff_required: boolean;
+  handoff_reason?: string | null;
+  unresolved_required_count: number;
+  version: number;
+  answers: ApplicationAnswer[];
+}
