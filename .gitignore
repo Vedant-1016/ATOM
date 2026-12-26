@@ -18,6 +18,7 @@ htmlcov/
 *.sqlite3
 backend/data/
 data/
+runtime/
 storage/
 
 # Node / Next.js
