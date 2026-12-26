@@ -26,7 +26,7 @@ const NAV_ITEMS = [
   { href: "/applications", label: "Applications", icon: Send, live: true },
   { href: "/approvals", label: "Approval Center", icon: ShieldCheck, live: true },
   { href: "/activity", label: "Activity Log", icon: Activity, live: true },
-  { href: "/analytics", label: "Analytics", icon: BarChart3, phase: 8 },
+  { href: "/analytics", label: "Analytics", icon: BarChart3, live: true },
   { href: "/onboarding", label: "Career Profile", icon: UserCheck, live: true },
   { href: "/settings", label: "Settings", icon: Settings, live: true },
 ];
@@ -63,11 +63,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Icon className="h-4 w-4" />
                   {item.label}
                 </span>
-                {item.phase && (
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-500">
-                    P{item.phase}
-                  </span>
-                )}
               </Link>
             );
           })}
@@ -91,8 +86,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="font-semibold text-white">ATOM</span>
           </div>
           <div className="hidden text-xs text-slate-400 lg:block">
-            <span className="text-slate-200 font-medium">Phase 2 Active</span>{" "}
-            <span className="text-slate-600">•</span> Discovery &amp; Watchlist{" "}
+            <span className="text-slate-200 font-medium">ATOM Complete (P1–P8)</span>{" "}
+            <span className="text-slate-600">•</span> Safe Mock-First Mode{" "}
             <span className="text-slate-600">•</span> Open-Source Stack
           </div>
           <div className="flex items-center gap-2">

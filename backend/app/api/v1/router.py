@@ -13,6 +13,7 @@ from app.api.v1 import (
     discovery,
     emails,
     health,
+    intelligence,
     jobs,
     matching,
     profile,
@@ -34,5 +35,6 @@ api_router.include_router(matching.router)
 api_router.include_router(emails.router)
 api_router.include_router(applications.router)
 api_router.include_router(approvals.router)
+api_router.include_router(intelligence.router)
 api_router.include_router(activity.router)
 api_router.include_router(settings.router)
