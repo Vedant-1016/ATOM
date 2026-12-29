@@ -113,8 +113,15 @@ class ExecutionService:
                         json={"raw": raw},
                     )
                     if resp.status_code >= 400:
+                        detail = ""
+                        try:
+                            err_obj = resp.json().get("error") or {}
+                            detail = err_obj.get("message") or ""
+                        except Exception:
+                            detail = ""
                         raise AtomError(
-                            f"Gmail send API returned HTTP {resp.status_code}.",
+                            f"Gmail send API returned HTTP {resp.status_code}"
+                            + (f": {detail}" if detail else "."),
                             code="gmail_send_failed",
                             status_code=502,
                         )
