@@ -45,13 +45,13 @@ Open your Space → **Settings → Variables and secrets**:
 Run these commands from your terminal (replace `<HF_USERNAME>` with your Hugging Face username):
 
 ```bash
-git clone https://huggingface.co/spaces/<HF_USERNAME>/atom-backend /tmp/atom-hf
-cp -r /Users/vedant_shah/ATOM/backend/app /tmp/atom-hf/
-cp -r /Users/vedant_shah/ATOM/backend/alembic /tmp/atom-hf/
-cp /Users/vedant_shah/ATOM/backend/alembic.ini /tmp/atom-hf/
-cp /Users/vedant_shah/ATOM/backend/pyproject.toml /tmp/atom-hf/
-cp /Users/vedant_shah/ATOM/backend/Dockerfile.hf /tmp/atom-hf/Dockerfile
-cd /tmp/atom-hf
+git clone https://huggingface.co/spaces/<HF_USERNAME>/atom-backend /Users/vedant_shah/ATOM/runtime/hf-space
+cp -r /Users/vedant_shah/ATOM/backend/app /Users/vedant_shah/ATOM/runtime/hf-space/
+cp -r /Users/vedant_shah/ATOM/backend/alembic /Users/vedant_shah/ATOM/runtime/hf-space/
+cp /Users/vedant_shah/ATOM/backend/alembic.ini /Users/vedant_shah/ATOM/runtime/hf-space/
+cp /Users/vedant_shah/ATOM/backend/pyproject.toml /Users/vedant_shah/ATOM/runtime/hf-space/
+cp /Users/vedant_shah/ATOM/backend/Dockerfile.hf /Users/vedant_shah/ATOM/runtime/hf-space/Dockerfile
+cd /Users/vedant_shah/ATOM/runtime/hf-space
 git add -A
 git commit -m "deploy: ATOM backend"
 git push
