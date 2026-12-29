@@ -130,6 +130,15 @@ export interface SystemSettings {
   automation_paused_reason?: string | null;
 }
 
+export interface GmailStatus {
+  gmail_mode: string;
+  connected: boolean;
+  account_email?: string | null;
+  scopes: string[];
+  expires_at?: string | null;
+  send_enabled: boolean;
+}
+
 export interface WatchlistEntry {
   id: string;
   company_id: string;

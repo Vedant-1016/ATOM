@@ -1,22 +1,55 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PauseCircle, PlayCircle } from "lucide-react";
+import { Mail, PauseCircle, PlayCircle, Unplug } from "lucide-react";
 import { apiFetch, setStoredToken } from "@/lib/api";
-import type { SystemSettings } from "@/lib/types";
+import type { GmailStatus, SystemSettings } from "@/lib/types";
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<SystemSettings | null>(null);
+  const [gmail, setGmail] = useState<GmailStatus | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
-    const s = await apiFetch<SystemSettings>("/settings");
+    const [s, g] = await Promise.all([
+      apiFetch<SystemSettings>("/settings"),
+      apiFetch<GmailStatus>("/settings/gmail/status"),
+    ]);
     setSettings(s);
+    setGmail(g);
   }
 
   useEffect(() => {
     refresh().catch(() => setError("Please sign in on the Overview page first."));
   }, []);
+
+  async function connectGmail() {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await apiFetch<{ authorization_url: string }>("/settings/gmail/connect", {
+        method: "POST",
+      });
+      if (gmail?.gmail_mode === "mock") {
+        setNotice(
+          "Gmail is in mock mode (no real Google OAuth configured). Add GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and set GMAIL_MODE=sandbox on Vercel to link a real Gmail account."
+        );
+      } else {
+        window.location.href = res.authorization_url;
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to start Gmail OAuth.");
+    }
+  }
+
+  async function disconnectGmail() {
+    setError(null);
+    setNotice(null);
+    await apiFetch("/settings/gmail/disconnect", { method: "POST" });
+    setNotice("Disconnected Gmail OAuth credentials.");
+    await refresh();
+  }
 
   async function togglePause() {
     if (!settings) return;
@@ -51,9 +84,59 @@ export default function SettingsPage() {
         </button>
       </div>
 
+      {notice && (
+        <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2 text-xs text-sky-200">
+          {notice}
+        </div>
+      )}
       {error && <div className="text-xs text-rose-300">{error}</div>}
       {settings && (
         <>
+          <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Mail className="h-4 w-4 text-sky-400" />
+                <h2 className="text-base font-semibold text-white">Gmail OAuth Connection</h2>
+                <span
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                    gmail?.connected && gmail.gmail_mode !== "mock"
+                      ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                      : gmail?.gmail_mode === "mock"
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-200"
+                      : "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                  }`}
+                >
+                  {gmail?.connected && gmail.gmail_mode !== "mock"
+                    ? "Connected"
+                    : gmail?.gmail_mode === "mock"
+                    ? "Mock Mode (Not Real Gmail)"
+                    : "Not Connected"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                {gmail?.connected
+                  ? `Account: ${gmail.account_email} • Mode: ${gmail.gmail_mode} • Scopes: ${gmail.scopes.length}`
+                  : `No Gmail account linked (current mode: ${gmail?.gmail_mode ?? settings.gmail_mode}). Real emails are NOT sent until OAuth is connected and mode is sandbox/live.`}
+              </p>
+              {gmail?.expires_at && (
+                <p className="text-[11px] text-slate-500">
+                  Token expires: {new Date(gmail.expires_at).toLocaleString()}
+                </p>
+              )}
+            </div>
+            <div className="flex gap-2">
+              {gmail?.connected ? (
+                <button onClick={disconnectGmail} className="btn-secondary text-xs text-rose-300">
+                  <Unplug className="h-3.5 w-3.5" /> Disconnect
+                </button>
+              ) : (
+                <button onClick={connectGmail} className="btn-primary text-xs">
+                  <Mail className="h-3.5 w-3.5" /> Connect Gmail OAuth
+                </button>
+              )}
+            </div>
+          </div>
+
           <div className="card flex flex-wrap items-center justify-between gap-4 p-6">
             <div>
               <h2 className="text-base font-semibold text-white">Global Automation Pause Switch</h2>
