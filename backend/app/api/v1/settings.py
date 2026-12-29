@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import json
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
+import httpx
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -20,12 +23,49 @@ from app.integrations.gmail.oauth import (
 )
 from app.models.user import OAuthCredential, User
 from app.schemas.career import PauseRequest, SystemSettingsOut
+from app.security.crypto import decrypt_secret, encrypt_secret
 from app.services.audit_service import log_activity
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
-# Short-lived PKCE state store (swap to Redis in multi-replica prod).
+# Stateless encrypted PKCE state helper so OAuth works reliably across serverless instances.
 _PENDING_PKCE: dict[str, tuple[str, str]] = {}
+
+
+def _encode_oauth_state(user_id: str, verifier: str) -> str:
+    payload = {
+        "u": user_id,
+        "v": verifier,
+        "exp": int((datetime.now(UTC) + timedelta(minutes=10)).timestamp()),
+        "n": secrets.token_hex(8),
+    }
+    return encrypt_secret(json.dumps(payload)).decode("ascii")
+
+
+def _decode_oauth_state(state: str) -> tuple[str, str] | None:
+    if state in _PENDING_PKCE:
+        return _PENDING_PKCE.pop(state)
+    try:
+        data = json.loads(decrypt_secret(state.encode("ascii")))
+        if int(data["exp"]) < int(datetime.now(UTC).timestamp()):
+            return None
+        return str(data["u"]), str(data["v"])
+    except Exception:
+        return None
+
+
+def _fetch_gmail_profile_email(access_token: str) -> str | None:
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get(
+                "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if resp.status_code == 200:
+                return resp.json().get("emailAddress")
+    except httpx.HTTPError:
+        return None
+    return None
 
 
 @router.get("", response_model=SystemSettingsOut)
@@ -117,15 +157,14 @@ def gmail_status(
         "account_email": cred.account_email if cred else None,
         "scopes": cred.scopes if cred else [],
         "expires_at": cred.expires_at.isoformat() if cred and cred.expires_at else None,
-        "send_enabled": False,  # Locked until Phase 6 Approval Firewall
+        "send_enabled": settings.gmail_mode in {"sandbox", "live"} and cred is not None,
     }
 
 
 @router.post("/gmail/connect")
 def gmail_connect(user: User = Depends(get_current_user)) -> dict[str, object]:
-    state = secrets.token_urlsafe(24)
     verifier, challenge = generate_pkce_pair()
-    _PENDING_PKCE[state] = (user.id, verifier)
+    state = _encode_oauth_state(user.id, verifier)
     auth_url = build_authorization_url(
         state=state, code_challenge=challenge, scopes=PHASE5_GMAIL_SCOPES
     )
@@ -142,20 +181,26 @@ def gmail_callback(
     state: str = Query(...),
     account_email: str | None = Query(default=None),
     db: Session = Depends(get_db),
-) -> dict[str, object]:
-    pending = _PENDING_PKCE.pop(state, None)
+):
+    pending = _decode_oauth_state(state)
     if not pending:
         raise ValidationError("Invalid or expired OAuth state parameter.")
     user_id, verifier = pending
     tokens = exchange_auth_code(code=code, code_verifier=verifier)
     settings = get_settings()
-    resolved_email = account_email or settings.gmail_test_account or "mock-sandbox@example.com"
+    access_token = str(tokens["access_token"])
+    fetched_email = (
+        _fetch_gmail_profile_email(access_token) if settings.gmail_mode != "mock" else None
+    )
+    resolved_email = (
+        fetched_email or account_email or settings.gmail_test_account or "mock-sandbox@example.com"
+    )
     scopes_raw = str(tokens.get("scope", "")).split() or list(PHASE5_GMAIL_SCOPES)
     cred = store_oauth_tokens(
         db,
         user_id=user_id,
         account_email=resolved_email,
-        access_token=str(tokens["access_token"]),
+        access_token=access_token,
         refresh_token=str(tokens["refresh_token"]) if tokens.get("refresh_token") else None,
         scopes=scopes_raw,
         expires_in_seconds=int(tokens.get("expires_in", 3600)),
@@ -172,6 +217,9 @@ def gmail_callback(
         details={"scopes": scopes_raw},
     )
     db.commit()
+    if settings.gmail_mode != "mock":
+        target = f"{settings.frontend_origin.rstrip('/')}/settings?gmail=connected"
+        return RedirectResponse(url=target, status_code=302)
     return {
         "connected": True,
         "account_email": cred.account_email,
